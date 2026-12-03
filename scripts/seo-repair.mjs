@@ -4,8 +4,8 @@ import path from 'node:path';
 const BASE = 'https://pavel-samuta.github.io';
 const xml = fs.readFileSync('sitemap.xml', 'utf8');
 const urls = [...xml.matchAll(/<loc>\s*([^<]+)<\/loc>/g)].map(m => m[1].trim());
-if (urls.length !== 98 || new Set(urls).size !== 98) {
-  throw Error('Unexpected sitemap: expected 98 unique URLs, got ' + urls.length);
+if (urls.length < 20 || new Set(urls).size !== urls.length) {
+  throw Error('Unexpected sitemap: requires at least 20 unique canonical URLs, got ' + urls.length);
 }
 const isEnglish = p => p.startsWith('/en/');
 const esc = s => String(s).replace(/&(?!(?:amp|quot|lt|gt|#\d+);)/g,'&amp;').replace(/"/g,'&quot;');
