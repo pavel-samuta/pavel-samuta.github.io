@@ -1,0 +1,41 @@
+name: Diagnose public sitemap delivery
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/check-sitemap.yml'
+      - 'sitemap.xml'
+      - 'robots.txt'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch deployed sitemap with HTTP diagnostics
+        shell: bash
+        run: |
+          set -euo pipefail
+          for path in sitemap.xml robots.txt articles/import-substitution-industrial-knives-reverse-engineering/; do
+            echo "::group::GET /$path"
+            curl --retry 4 --retry-delay 4 --location --silent --show-error \
+              --dump-header /tmp/headers --output /tmp/body \
+              --write-out 'HTTP %{http_code}; content_type=%{content_type}; download_bytes=%{size_download}; remote_ip=%{remote_ip}\n' \
+              "https://pavel-samuta.github.io/$path"
+            sed -n '1,16p' /tmp/headers
+            head -c 180 /tmp/body; echo
+            if [ "$path" = sitemap.xml ]; then
+              python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          data=open('/tmp/body','rb').read()
+          root=ET.fromstring(data)
+          assert root.tag.endswith('urlset'), root.tag
+          urls=[e.text for e in root.findall('.//{*}loc')]
+          assert len(urls)>=90, len(urls)
+          assert 'https://pavel-samuta.github.io/articles/import-substitution-industrial-knives-reverse-engineering/' in urls
+          print('Public XML parses; URLs:', len(urls))
+          PY
+            fi
+            echo "::endgroup::"
+          done
